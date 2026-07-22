@@ -1,0 +1,7 @@
+# Keep the build context small — and never bake personal data into an image.
+data/
+.git/
+*.xlsx
+*.pdf
+__pycache__/
+.claude/

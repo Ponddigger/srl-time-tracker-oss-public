@@ -1,0 +1,16 @@
+# Local data — your tracked sessions. Not committed so your data stays private.
+data/
+*.xlsx
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+
+# Reference papers (copyrighted) — kept locally, not committed
+*.pdf
+
+# Claude Code project settings
+.claude/

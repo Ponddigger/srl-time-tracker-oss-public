@@ -1,0 +1,29 @@
+# Run the SRL Time Tracker permanently on any Docker host (NAS, VPS, home server).
+#
+#   docker compose up -d --build     start / rebuild
+#   docker compose logs -f           watch the log
+#   docker compose down              stop
+#
+# The `version` key is obsolete in modern Docker Compose (it will print a
+# harmless "version is obsolete" warning) but some older docker-compose builds
+# (e.g. on NAS app-store packages) still need it, so it stays.
+version: "3.8"
+
+services:
+  srl-tracker:
+    build: .
+    container_name: srl-tracker
+    ports:
+      # host:container — same port inside and out, so the URL is unchanged.
+      - "8765:8765"
+    volumes:
+      # THE important line: your real database lives on the host filesystem,
+      # not inside the container. Rebuilding the image never touches it.
+      - ./data:/app/data
+    environment:
+      # Without this the container runs in UTC and ISO weeks would roll over at
+      # the wrong moment. Monday-start weeks need local time.
+      # CHANGE THIS to your own timezone, e.g. America/New_York, Asia/Tokyo.
+      # Full list: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
+      TZ: Europe/Stockholm
+    restart: unless-stopped

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- "Add to Home Screen" on iPad/iPhone: open full-screen without Safari's
+     address bar, use a dark status bar, and show a short name under the icon. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="SRL Tracker">
+<meta name="theme-color" content="#0f1220">
+<title>SRL Time Tracker</title>
+<style>
+  :root{
+    --bg:#0f1220; --card:#1a1f33; --ink:#e8ecf6; --muted:#9aa3bd;
+    --accent:#6ea8fe; --good:#5fd0a0; --warn:#f0a868; --line:#2a3150;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.5}
+  header{padding:18px 16px 8px;max-width:760px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 2px}
+  .sub{color:var(--muted);font-size:13px}
+  nav{display:flex;gap:8px;max-width:760px;margin:8px auto 0;padding:0 16px;flex-wrap:wrap}
+  nav button{flex:1;min-width:90px;background:var(--card);color:var(--ink);border:1px solid var(--line);
+    padding:10px;border-radius:10px;font-size:15px;cursor:pointer}
+  nav button.active{border-color:var(--accent);color:var(--accent)}
+  main{max-width:760px;margin:14px auto 60px;padding:0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  select,input,textarea{width:100%;background:#10142a;color:var(--ink);border:1px solid var(--line);
+    border-radius:10px;padding:10px;font-size:15px;font-family:inherit}
+  textarea{min-height:72px;resize:vertical}
+  button.primary{background:var(--accent);color:#0b1020;border:none;border-radius:10px;
+    padding:12px 16px;font-size:16px;font-weight:600;cursor:pointer;width:100%}
+  button.ghost{background:transparent;color:var(--accent);border:1px solid var(--line);
+    border-radius:10px;padding:8px 12px;cursor:pointer}
+  .timer{font-size:46px;text-align:center;font-variant-numeric:tabular-nums;margin:12px 0}
+  .row{display:flex;gap:8px;align-items:center}
+  .row > *{flex:1}
+  .weeknav{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .weeknav .lbl{font-weight:600}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500}
+  .bar{height:8px;border-radius:6px;background:#10142a;overflow:hidden;margin-top:3px}
+  .bar > span{display:block;height:100%}
+  .pill{font-size:12px;color:var(--muted)}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+  a{color:var(--accent)}
+  .ok{color:var(--good);font-size:13px;height:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>SRL Time Tracker</h1>
+  <div class="sub">Track · Reflect · Plan — your self-regulated learning cycle</div>
+</header>
+<nav>
+  <button id="tab-track" class="active" onclick="showTab('track')">Track</button>
+  <button id="tab-reflect" onclick="showTab('reflect')">Reflect</button>
+  <button id="tab-plan" onclick="showTab('plan')">Plan</button>
+</nav>
+<main>
+
+  <!-- ================= TRACK ================= -->
+  <section id="view-track">
+    <div class="card">
+      <label>Category</label>
+      <select id="t-category"></select>
+      <label>Intention for this session (optional)</label>
+      <input id="t-intention" placeholder="e.g. map the SRL forethought phase">
+      <div class="timer" id="t-display">00:00:00</div>
+      <button class="primary" id="t-toggle" onclick="toggleTimer()">Start</button>
+      <div class="ok" id="t-status"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <strong>This week's sessions</strong>
+        <a href="/download" style="flex:0">Download Excel ⤓</a>
+      </div>
+      <table id="t-list"><tbody></tbody></table>
+      <div class="hint">Every saved session also refreshes <code>data/mastered-time-log.xlsx</code>.</div>
+    </div>
+  </section>
+
+  <!-- ================= REFLECT ================= -->
+  <section id="view-reflect" hidden>
+    <div class="card">
+      <div class="weeknav">
+        <button class="ghost" onclick="shiftWeek('reflect',-1)">‹</button>
+        <span class="lbl" id="r-label"></span>
+        <button class="ghost" onclick="shiftWeek('reflect',1)">›</button>
+      </div>
+      <div class="pill">Planned vs. actual — the heart of self-reflection.</div>
+      <table id="r-table"><thead><tr><th>Category</th><th>Planned</th><th>Actual</th></tr></thead><tbody></tbody></table>
+    </div>
+    <div class="card">
+      <label>Memory note for this week (short — keep journaling elsewhere)</label>
+      <textarea id="r-note" placeholder="One or two lines: what stands out about how you spent your time?"></textarea>
+      <button class="primary" onclick="saveReflection()">Save note</button>
+      <div class="ok" id="r-status"></div>
+    </div>
+  </section>
+
+  <!-- ================= PLAN ================= -->
+  <section id="view-plan" hidden>
+    <div class="card">
+      <div class="weeknav">
+        <button class="ghost" onclick="shiftWeek('plan',-1)">‹</button>
+        <span class="lbl" id="p-label"></span>
+        <button class="ghost" onclick="shiftWeek('plan',1)">›</button>
+      </div>
+      <div class="pill">Set target minutes per category for this week (forethought).</div>
+      <div id="p-fields"></div>
+      <button class="primary" onclick="savePlan()" style="margin-top:12px">Save plan</button>
+      <div class="ok" id="p-status"></div>
+    </div>
+    <div class="card">
+      <label>Add a new category</label>
+      <div class="row">
+        <input id="p-newcat" placeholder="e.g. Peer discussion">
+        <button class="ghost" style="flex:0;white-space:nowrap" onclick="addCategory()">Add</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+<script>
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+let CATEGORIES = [];
+
+// ISO week label "YYYY-Www" for a given Date, computed in local time.
+function isoWeek(date){
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const day = (d.getDay() + 6) % 7;          // Mon=0 .. Sun=6
+  d.setDate(d.getDate() - day + 3);          // move to Thursday of this week
+  const firstThu = new Date(d.getFullYear(), 0, 4);
+  const week = 1 + Math.round(((d - firstThu) / 86400000
+                 - 3 + ((firstThu.getDay() + 6) % 7)) / 7);
+  return d.getFullYear() + '-W' + String(week).padStart(2,'0');
+}
+function mondayOf(date){
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const day = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - day);
+  return d;
+}
+function fmtRange(date){
+  const mon = mondayOf(date);
+  const sun = new Date(mon); sun.setDate(mon.getDate()+6);
+  const opt = {day:'numeric', month:'short'};
+  return isoWeek(date) + '  ·  ' + mon.toLocaleDateString(undefined,opt)
+         + ' – ' + sun.toLocaleDateString(undefined,opt);
+}
+function localDateStr(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function hms(sec){
+  const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=Math.floor(sec%60);
+  return [h,m,s].map(x=>String(x).padStart(2,'0')).join(':');
+}
+async function api(path, opts){ const r = await fetch(path, opts); return r.json(); }
+
+// ---------- tabs ----------
+function showTab(name){
+  for(const t of ['track','reflect','plan']){
+    $('view-'+t).hidden = (t!==name);
+    $('tab-'+t).classList.toggle('active', t===name);
+  }
+  if(name==='reflect') loadReflect();
+  if(name==='plan') loadPlan();
+}
+
+// ---------- week state for reflect / plan ----------
+const today = new Date();
+const refDates = {
+  reflect: new Date(today.getTime() - 7*86400000),  // default: last week
+  plan:    new Date(today.getTime() + 7*86400000),  // default: next week
+};
+function shiftWeek(which, dir){
+  refDates[which] = new Date(refDates[which].getTime() + dir*7*86400000);
+  if(which==='reflect') loadReflect(); else loadPlan();
+}
+
+// ---------- TRACK ----------
+let timer = null;
+function loadTimerState(){
+  try{ return JSON.parse(localStorage.getItem('srl-timer')); }catch(e){ return null; }
+}
+function renderToggle(){
+  const s = loadTimerState();
+  if(s){
+    $('t-toggle').textContent = 'Stop & save';
+    $('t-category').value = s.category;
+    $('t-intention').value = s.intention || '';
+    if(!timer) timer = setInterval(tick, 1000);
+    tick();
+  }else{
+    $('t-toggle').textContent = 'Start';
+    $('t-display').textContent = '00:00:00';
+    if(timer){ clearInterval(timer); timer=null; }
+  }
+}
+function tick(){
+  const s = loadTimerState(); if(!s) return;
+  $('t-display').textContent = hms((Date.now()-s.startMs)/1000);
+}
+async function toggleTimer(){
+  const s = loadTimerState();
+  if(!s){
+    const state = {category:$('t-category').value, intention:$('t-intention').value, startMs:Date.now()};
+    localStorage.setItem('srl-timer', JSON.stringify(state));
+    renderToggle();
+  }else{
+    const end = new Date();
+    const start = new Date(s.startMs);
+    const durationSec = Math.round((end - start)/1000);
+    localStorage.removeItem('srl-timer');
+    renderToggle();
+    await api('/api/sessions', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        category:s.category, intention:s.intention,
+        start:start.toISOString(), end:end.toISOString(),
+        durationSec, localDate:localDateStr(end), isoWeek:isoWeek(end), note:''
+      })});
+    $('t-status').textContent = 'Saved ✓';
+    setTimeout(()=>$('t-status').textContent='', 2000);
+    $('t-intention').value='';
+    loadTrackList();
+  }
+}
+async function loadTrackList(){
+  const week = isoWeek(new Date());
+  const {sessions} = await api('/api/sessions?week='+week);
+  const tb = $('t-list').querySelector('tbody'); tb.innerHTML='';
+  if(!sessions.length){ tb.innerHTML='<tr><td class="pill">No sessions yet this week.</td></tr>'; return; }
+  for(const s of sessions){
+    const min = Math.round((s.duration_sec||0)/60);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${s.category}<div class="pill">${s.intention||''}</div></td>
+                    <td style="text-align:right">${min} min</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+// ---------- PLAN ----------
+async function loadPlan(){
+  const week = isoWeek(refDates.plan);
+  $('p-label').textContent = 'Planning: ' + fmtRange(refDates.plan);
+  const {targets} = await api('/api/plan?week='+week);
+  const box = $('p-fields'); box.innerHTML='';
+  for(const cat of CATEGORIES){
+    const wrap = document.createElement('div');
+    wrap.className='row';
+    wrap.style.margin='8px 0';
+    wrap.innerHTML = `<span style="flex:2">${cat}</span>
+      <input style="flex:1" type="number" min="0" step="15" inputmode="numeric"
+             data-cat="${cat}" value="${targets[cat]||''}" placeholder="min">`;
+    box.appendChild(wrap);
+  }
+}
+async function savePlan(){
+  const week = isoWeek(refDates.plan);
+  const targets = {};
+  for(const inp of $('p-fields').querySelectorAll('input')){
+    if(inp.value) targets[inp.dataset.cat] = parseInt(inp.value,10);
+  }
+  await api('/api/plan', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({week, targets})});
+  $('p-status').textContent='Plan saved ✓';
+  setTimeout(()=>$('p-status').textContent='',2000);
+}
+async function addCategory(){
+  const name = $('p-newcat').value.trim(); if(!name) return;
+  const {categories} = await api('/api/categories', {method:'POST',
+    headers:{'Content-Type':'application/json'}, body:JSON.stringify({name})});
+  CATEGORIES = categories; $('p-newcat').value='';
+  fillCategorySelect(); loadPlan();
+}
+
+// ---------- REFLECT ----------
+async function loadReflect(){
+  const week = isoWeek(refDates.reflect);
+  $('r-label').textContent = 'Reviewing: ' + fmtRange(refDates.reflect);
+  const {summary} = await api('/api/summary?week='+week);
+  const tb = $('r-table').querySelector('tbody'); tb.innerHTML='';
+  for(const row of summary){
+    if(!row.plannedMin && !row.actualMin) continue;
+    const pct = row.plannedMin ? Math.min(100, Math.round(100*row.actualMin/row.plannedMin)) : (row.actualMin?100:0);
+    const color = !row.plannedMin ? 'var(--warn)' : (row.actualMin>=row.plannedMin ? 'var(--good)' : 'var(--accent)');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${row.category}
+        <div class="bar"><span style="width:${pct}%;background:${color}"></span></div></td>
+      <td>${row.plannedMin||'–'} min</td><td>${row.actualMin} min</td>`;
+    tb.appendChild(tr);
+  }
+  if(!tb.children.length) tb.innerHTML='<tr><td class="pill">No plan or sessions for this week.</td></tr>';
+  const {note} = await api('/api/reflection?week='+week);
+  $('r-note').value = note || '';
+}
+async function saveReflection(){
+  const week = isoWeek(refDates.reflect);
+  await api('/api/reflection', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({week, note:$('r-note').value})});
+  $('r-status').textContent='Note saved ✓';
+  setTimeout(()=>$('r-status').textContent='',2000);
+}
+
+// ---------- init ----------
+function fillCategorySelect(){
+  const sel = $('t-category'); const cur = sel.value;
+  sel.innerHTML='';
+  for(const c of CATEGORIES){ const o=document.createElement('option'); o.value=c; o.textContent=c; sel.appendChild(o); }
+  if(cur) sel.value=cur;
+}
+async function init(){
+  const {categories} = await api('/api/bootstrap');
+  CATEGORIES = categories;
+  fillCategorySelect();
+  renderToggle();
+  loadTrackList();
+}
+init();
+</script>
+</body>
+</html>
